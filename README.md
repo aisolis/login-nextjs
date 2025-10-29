@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Login MegaEvent (Frontend)
 
-## Getting Started
+Interfaz en Next.js que consume un microservicio de autenticación con los endpoints:
+- GET /health
+- POST /login { usr, pdw }
 
-First, run the development server:
+La app realiza el login contra el microservicio, guarda el JWT y redirige a un dashboard según el rol recibido: Administrador, Organizador o Cliente.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Variables de entorno
+Crea un archivo `.env.local` en la raíz del proyecto con:
+
+```
+# URL base del microservicio de autenticación (visible en el navegador)
+NEXT_PUBLIC_API_BASE=http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+También dejamos `.env.example` como referencia.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Ejecutar en desarrollo
+```
+npm install
+npm run dev
+```
+Abre http://localhost:3000
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Flujo de autenticación
+1. En la página de inicio (app/page.tsx) ingresa correo y contraseña.
+2. Se realiza un POST a `${NEXT_PUBLIC_API_BASE}/login` con body JSON:
+   `{ "usr": "<email>", "pdw": "<password>" }`.
+3. Se espera una respuesta como:
+```
+{
+  "token": "<JWT>",
+  "user": {
+    "id_usuario": 1,
+    "nombre": "Admin",
+    "email": "admin@miapp.com",
+    "id_rol": 1,
+    "rol": { "id_rol": 1, "nombre": "Administrador" }
+  }
+}
+```
+4. La app guarda `token` en localStorage (clave `authToken`) y `user` (clave `authUser`).
+5. Redirección automática por rol:
+   - Administrador → `/admin`
+   - Organizador → `/organizador`
+   - Cliente/Usuario → `/cliente`
 
-## Learn More
+## Pruebas rápidas con curl contra el backend
+Health:
+```
+curl -i http://localhost:3000/health
+```
+Login (Linux/macOS):
+```
+curl -X POST "http://localhost:3000/login" \
+  -H "Content-Type: application/json" \
+  -d '{"usr":"admin@miapp.com","pdw":"miClave123"}'
+```
+Login (Windows PowerShell):
+```
+curl -Method POST "http://localhost:3000/login" \
+  -H "Content-Type: application/json" \
+  -d '{"usr":"admin@miapp.com","pdw":"miClave123"}'
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notas
+- Si insertas usuarios por SQL, asegúrate de que la contraseña esté hasheada con bcrypt.
+- Si cambias el puerto o el host del backend, ajusta `NEXT_PUBLIC_API_BASE` en `.env.local`.
+- Los dashboards son páginas simples en:
+  - `app/admin/page.tsx`
+  - `app/organizador/page.tsx`
+  - `app/cliente/page.tsx`
